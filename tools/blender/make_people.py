@@ -1,7 +1,8 @@
 """
 Gera o kit de personagens do Bocha 3D no Blender (sem interface):
 
-  blender -b -P tools/blender/make_people.py -- public/models/people.glb
+  blender -b -P tools/blender/make_people.py -- people.raw.glb
+  node tools/people_optimize.mjs people.raw.glb
 
 Cada variante é um corpo low-poly feito com o modificador Skin (sobre um
 "esqueleto" de arestas), cabeça com nariz, orelhas, olhos e cabelo/boné,

@@ -4,6 +4,7 @@ import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow-condensed/800.css';
 import './style.css';
+import charactersUrl from './assets/people.glb?url';
 import { Sfx } from './audio/sfx';
 import type { Game } from './game/game';
 import { loadSettings, saveSettings } from './game/settings';
@@ -13,6 +14,9 @@ import { offerTutorial } from './ui/tutorial';
 
 // O menu abre só com este arquivo; o 3D chega em seguida, por trás. Quem toca
 // em JOGAR antes disso vê a tela de carregamento e entra assim que der.
+
+/** definido em tools/serviceWorker.ts */
+declare const __SERVICE_WORKER__: boolean;
 
 type Start = (game: Game) => void;
 
@@ -72,7 +76,6 @@ function fail(text: string, retry: boolean): void {
 }
 
 async function load(): Promise<void> {
-  const charactersUrl = `${import.meta.env.BASE_URL}models/people.glb`;
   // baixa os personagens junto com o código do jogo (mesmo modo do GLTFLoader, para reaproveitar)
   const link = document.createElement('link');
   link.rel = 'preload';
@@ -104,6 +107,17 @@ async function load(): Promise<void> {
   // a placa do placar 3D é desenhada em canvas: redesenha quando as fontes carregarem
   void document.fonts?.ready.then(() => g.refreshPlaque());
   (window as unknown as { __bocha: unknown }).__bocha = g.debugApi();
+  if (import.meta.env.PROD) void offlineMode().catch((err) => console.warn('jogo sem modo offline', err));
+}
+
+/** chamado com o jogo já aberto, para não disputar a rede; quase tudo já está no cache do navegador */
+async function offlineMode(): Promise<void> {
+  const sw = navigator.serviceWorker;
+  if (!sw) return;
+  const installed = await sw.getRegistration('./');
+  // sem pedir, o navegador pode demorar a notar um sw.js novo (inclusive o que desliga tudo)
+  if (installed) await installed.update();
+  else if (__SERVICE_WORKER__) await sw.register('./sw.js');
 }
 
 byId('btn-retry').addEventListener('click', () => location.reload());
