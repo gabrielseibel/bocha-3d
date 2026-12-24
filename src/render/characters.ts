@@ -186,7 +186,7 @@ const STALL_MS = 10_000;
 export class CharacterKit {
   readonly variants: THREE.Object3D[];
 
-  /** versão leve de cada malha (tools/people_lod.mjs), com os mesmos vértices */
+  /** versão leve de cada malha (tools/people_optimize.mjs), com os mesmos vértices */
   private readonly light: Map<THREE.BufferGeometry, THREE.BufferGeometry>;
 
   private constructor(variants: THREE.Object3D[], light: Map<THREE.BufferGeometry, THREE.BufferGeometry>) {

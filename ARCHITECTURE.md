@@ -105,8 +105,8 @@ Precisão medida (média até o bolim): fácil ~70 cm, médio ~25 cm, difícil ~
 - Física com corpos "dormindo" (só pares com algo em movimento são testados).
 - Qualidade automática (resolução, sombras, árvores, torcida); se o FPS ficar abaixo de 34 por
   3 s seguidos, reduz resolução, sombras e torcida.
-- A torcida usa uma malha com 45% dos triângulos (`tools/people_lod.mjs`) e quem está fora da
-  câmera não é desenhado. Pausado, a cena só é redesenhada quando algo muda.
+- A torcida usa uma malha com 45% dos triângulos (`tools/people_optimize.mjs`, que também
+  compacta os vértices) e quem está fora da câmera não é desenhado. Pausado, a cena só é redesenhada quando algo muda.
 - Texturas e sons procedurais: nenhum asset para baixar além do JS e das fontes.
 
 ## Testes
