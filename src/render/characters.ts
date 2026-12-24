@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Rng } from '../util/rng';
+import { withStallTimeout } from '../util/stall';
 
 // Personagens feitos no Blender (tools/blender/make_people.py): corpo com
 // esqueleto e partes codificadas na cor de vértice. Aqui cada pessoa ganha
@@ -175,6 +176,9 @@ export class Character {
   }
 }
 
+/** download parado por este tempo: o jogo segue com os bonecos simples */
+const STALL_MS = 10_000;
+
 export class CharacterKit {
   readonly variants: THREE.Object3D[];
 
@@ -183,7 +187,7 @@ export class CharacterKit {
   }
 
   static async load(url: string): Promise<CharacterKit> {
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const gltf = await withStallTimeout((progress) => new GLTFLoader().loadAsync(url, progress), STALL_MS);
     const variants: THREE.Object3D[] = [];
     for (const c of gltf.scene.children) if (c.name.startsWith('rig_')) variants.push(c);
     if (!variants.length) throw new Error('nenhum personagem no arquivo');
