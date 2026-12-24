@@ -100,6 +100,8 @@ Precisão medida (média até o bolim): fácil ~70 cm, médio ~25 cm, difícil ~
 
 ## Desempenho
 
+- O menu abre só com `src/main.ts` (sem Three.js); `src/boot.ts` traz o 3D e os personagens em
+  seguida. Não importe Three.js, nem módulos que o usem, em `main.ts`, `ui/screens.ts` ou `ui/tutorial.ts`.
 - Física com corpos "dormindo" (só pares com algo em movimento são testados).
 - Qualidade automática (resolução, sombras, árvores, torcida) e redução se o FPS cair.
 - Texturas e sons procedurais: nenhum asset para baixar além do JS e das fontes.

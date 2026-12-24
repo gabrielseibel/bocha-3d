@@ -9,8 +9,6 @@
     <meta property="og:description" content="Ponto, tiro e bochada numa cancha de saibro 3D. Jogue contra o computador ou com um amigo, no PC ou no celular." />
     <meta property="og:type" content="website" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <!-- personagens baixam junto com o JS (mesma URL e modo do GLTFLoader, para reaproveitar) -->
-    <link rel="preload" href="./models/people.glb" as="fetch" type="model/gltf-binary" crossorigin="anonymous" fetchpriority="low" />
     <title>Bocha 3D — Simulador de cancha</title>
   </head>
   <body>
@@ -127,6 +125,7 @@
           <h1>BOCHA <span>3D</span></h1>
         </div>
         <p class="loading-text">Preparando a cancha…</p>
+        <button class="btn" id="btn-retry" hidden>TENTAR DE NOVO</button>
       </section>
 
       <section id="screen-menu" class="screen menu" hidden>

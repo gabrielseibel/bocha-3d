@@ -1,7 +1,7 @@
 import type { Settings } from '../game/settings';
 import { TEAM_NAME, type Rank, type RoundResult } from '../game/rules';
 import type { Team } from '../physics/world';
-import { byId } from './hud';
+import { byId } from './dom';
 
 export type ScreenId = 'loading' | 'menu' | 'settings' | 'help' | 'pause' | 'confirm' | 'round' | 'victory';
 
@@ -26,7 +26,7 @@ const cm = (d: number) => {
 /** Menus, configurações, diálogos e tela de vitória. */
 export class Screens {
   private readonly settings: Settings;
-  private readonly cb: ScreenCallbacks;
+  private cb: ScreenCallbacks;
   private stack: ScreenId[] = [];
   private confirmAction: (() => void) | null = null;
   private confirmCancel: (() => void) | null = null;
@@ -38,19 +38,19 @@ export class Screens {
     this.bindSettings();
     const on = (id: string, fn: () => void) =>
       byId(id).addEventListener('click', () => {
-        cb.click();
+        this.cb.click();
         fn();
       });
-    on('btn-play', () => cb.play());
-    on('btn-training', () => cb.training());
-    on('btn-tutorial', () => cb.tutorial());
+    on('btn-play', () => this.cb.play());
+    on('btn-training', () => this.cb.training());
+    on('btn-tutorial', () => this.cb.tutorial());
     on('btn-settings', () => this.open('settings'));
     on('btn-help', () => this.open('help'));
-    on('btn-resume', () => cb.resume());
-    on('btn-pause-restart', () => this.confirm('Reiniciar a partida?', 'O placar volta a zero.', 'REINICIAR', () => cb.restart()));
+    on('btn-resume', () => this.cb.resume());
+    on('btn-pause-restart', () => this.confirm('Reiniciar a partida?', 'O placar volta a zero.', 'REINICIAR', () => this.cb.restart()));
     on('btn-pause-settings', () => this.open('settings'));
     on('btn-pause-help', () => this.open('help'));
-    on('btn-pause-menu', () => this.confirm('Sair para o menu?', 'A partida em andamento será encerrada.', 'SAIR', () => cb.toMenu()));
+    on('btn-pause-menu', () => this.confirm('Sair para o menu?', 'A partida em andamento será encerrada.', 'SAIR', () => this.cb.toMenu()));
     on('btn-confirm-no', () => this.close('confirm'));
     on('btn-confirm-yes', () => {
       const a = this.confirmAction;
@@ -59,12 +59,12 @@ export class Screens {
       this.close('confirm');
       a?.();
     });
-    on('btn-round-continue', () => cb.roundContinue());
-    on('btn-again', () => cb.again());
-    on('btn-victory-menu', () => cb.toMenu());
+    on('btn-round-continue', () => this.cb.roundContinue());
+    on('btn-again', () => this.cb.again());
+    on('btn-victory-menu', () => this.cb.toMenu());
     for (const el of document.querySelectorAll<HTMLElement>('[data-close]')) {
       el.addEventListener('click', () => {
-        cb.click();
+        this.cb.click();
         const screen = el.closest('.screen') as HTMLElement;
         this.close(screen.id.replace('screen-', '') as ScreenId);
       });
@@ -76,10 +76,15 @@ export class Screens {
         this.close(top);
         e.stopImmediatePropagation();
       } else if (top === 'pause') {
-        cb.resume();
+        this.cb.resume();
         e.stopImmediatePropagation();
       }
     }, true);
+  }
+
+  /** troca quem responde aos menus (o jogo assume quando termina de carregar) */
+  setCallbacks(cb: ScreenCallbacks): void {
+    this.cb = cb;
   }
 
   get top(): ScreenId | null {

@@ -196,3 +196,24 @@ export function markTutorialSeen(): void {
     /* navegação privada */
   }
 }
+
+/** primeira visita: oferece o tutorial em cima do menu */
+export function offerTutorial(accept: () => void, click: () => void): void {
+  if (tutorialSeen() || document.getElementById('tutorial-offer')) return;
+  const el = document.createElement('div');
+  el.id = 'tutorial-offer';
+  el.className = 'tutorial-card offer';
+  el.innerHTML =
+    '<h3>Primeira vez na cancha?</h3><p>Um tutorial rápido mostra como mirar, jogar o <b>ponto</b>, o <b>tiro</b> e usar a <b>tabela</b>.</p>' +
+    '<div class="tut-actions"><button class="btn primary" data-a="go">Fazer o tutorial</button><button class="btn" data-a="no">Agora não</button></div>';
+  el.querySelector('[data-a="go"]')!.addEventListener('click', () => {
+    click();
+    accept();
+  });
+  el.querySelector('[data-a="no"]')!.addEventListener('click', () => {
+    click();
+    markTutorialSeen();
+    el.remove();
+  });
+  document.body.appendChild(el);
+}

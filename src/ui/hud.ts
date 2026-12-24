@@ -2,12 +2,7 @@ import { AIM, type CourtSpec } from '../config';
 import type { Team } from '../physics/world';
 import { STYLE_RANGE, styleOf, type Aim, type ShotStyle } from '../physics/shot';
 import { clamp } from '../util/math';
-
-export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
-  const el = document.getElementById(id);
-  if (!el) throw new Error(`#${id} não encontrado`);
-  return el as T;
-}
+import { byId } from './dom';
 
 export type AimField = 'yaw' | 'arc' | 'power' | 'x0';
 export type TrainingAction = 'collect' | 'bolim' | 'throw-bolim' | 'rival';
