@@ -10,6 +10,7 @@ export default defineConfig({
   worker: { format: 'es' },
   build: {
     target: 'es2022',
+    sourcemap: false, // o .map entregaria o código-fonte original
     chunkSizeWarningLimit: 900,
   },
   server: { port: 5191, host: true },

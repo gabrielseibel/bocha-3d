@@ -73,6 +73,7 @@ npm install
 npm run dev        # http://localhost:5191
 npm test           # física, regras, IA e partida (Vitest)
 npm run build      # build estático em dist/
+npm run check:dist # confere que só o jogo vai ser publicado (roda também no deploy)
 npm run calibrate  # tabela de calibração da física (tools/out/)
 # personagens (Blender 4+/5): exporta e depois otimiza para src/assets/people.glb
 blender -b -P tools/blender/make_people.py -- people.raw.glb

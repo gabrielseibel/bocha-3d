@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "check:dist": "node tools/check_dist.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "calibrate": "vitest run --config tools/vitest.calibrate.config.ts"
