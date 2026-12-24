@@ -57,6 +57,13 @@ body {
   display: block;
   touch-action: none;
   outline: none;
+  /* aparece quando o primeiro quadro está pronto */
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+#gl.ready {
+  opacity: 1;
 }
 
 [hidden] {

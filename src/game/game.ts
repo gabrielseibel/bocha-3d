@@ -1,9 +1,9 @@
-import { Tutorial, markTutorialSeen, tutorialSeen } from '../ui/tutorial';
+import { Tutorial, markTutorialSeen } from '../ui/tutorial';
 import * as THREE from 'three';
 import { BALL, BALLS_PER_TEAM, BOLIM, PHYS_DT, makeCourt, type CourtSpec } from '../config';
 import { AiClient } from '../ai/client';
 import type { Plan } from '../ai/planner';
-import { Sfx } from '../audio/sfx';
+import type { Sfx } from '../audio/sfx';
 import { World, type BodyKind, type Team } from '../physics/world';
 import { STYLE_RANGE, clampAim, defaultAim, limitAimToCourt, maxPowerForArc, releasePoint, styleOf, withStyle, type Aim, type ShotStyle } from '../physics/shot';
 import { AimGuide, type GuideMode } from '../render/aimGuide';
@@ -19,10 +19,11 @@ import { Stage, type PipRect, type Quality } from '../render/stage';
 import { carpetTextures, clayTextures, concreteFloorTextures, type ClayTextures } from '../render/textures';
 import { VENUE_STYLES, type VenueStyle } from '../render/venueStyle';
 import { venueById } from './venues';
-import { Hud, byId, type AimField, type TrainingAction } from '../ui/hud';
+import { byId } from '../ui/dom';
+import { Hud, type AimField, type TrainingAction } from '../ui/hud';
 import { Input } from '../ui/input';
 import { Labels } from '../ui/labels';
-import { Screens } from '../ui/screens';
+import type { Screens } from '../ui/screens';
 import { clamp } from '../util/math';
 import { randomSeed } from '../util/rng';
 import { Match, type Mode, type SettleReport } from './match';
@@ -43,7 +44,7 @@ interface Timer {
 export class Game {
   readonly stage: Stage;
   readonly rig: CameraRig;
-  readonly sfx = new Sfx();
+  readonly sfx: Sfx;
   readonly settings: Settings;
   match: Match | null = null;
   world: World;
@@ -95,7 +96,9 @@ export class Game {
   private ranking: Rank[] = [];
   private labelsForced = false;
   private lastTime = 0;
-  private fps = { acc: 0, frames: 0, checks: 0 };
+  private fps = { acc: 0, frames: 0, slow: 0 };
+  /** pausado, a cena só é redesenhada quando algo muda */
+  private redraw = true;
   private qualityLevel: Quality;
   private menuWorld: World;
   private lastMode: Mode = 'cpu';
@@ -103,7 +106,8 @@ export class Game {
   /** a bola em jogo bateu numa parede lateral (para o tutorial da tabela) */
   private activeHitWall = false;
 
-  constructor(canvas: HTMLCanvasElement, settings: Settings, kit: CharacterKit | null = null) {
+  constructor(canvas: HTMLCanvasElement, settings: Settings, screens: Screens, sfx: Sfx, kit: CharacterKit | null = null) {
+    this.sfx = sfx;
     // personagens do Blender (torcida e jogador); sem eles, bonecos simples
     this.crowd = kit ? new KitCrowd(kit) : new Crowd();
     this.thrower = new Thrower(kit);
@@ -142,18 +146,7 @@ export class Game {
       playCpu: () => this.startMatch('cpu'),
       click: () => this.sfx.click(),
     });
-    this.screens = new Screens(settings, {
-      play: () => this.startMatch(settings.mode),
-      training: () => this.startMatch('training'),
-      tutorial: () => this.startTutorial(),
-      settingChanged: (k) => this.onSetting(k),
-      resume: () => this.resume(),
-      restart: () => this.startMatch(this.lastMode),
-      toMenu: () => this.goMenu(),
-      roundContinue: () => this.roundContinue(),
-      again: () => this.startMatch(this.lastMode),
-      click: () => this.sfx.click(),
-    });
+    this.screens = screens;
     this.input = new Input(canvas, {
       canAim: () => this.canHumanAim() && this.rig.mode === 'aim',
       canOrbit: () => this.state !== 'menu' && this.rig.canOrbit,
@@ -181,15 +174,6 @@ export class Game {
         }
       },
     });
-
-    // áudio só pode começar após um gesto do usuário
-    const unlock = () => {
-      this.sfx.unlock();
-      this.sfx.setVolume(settings.volume);
-      this.sfx.setMuted(settings.muted);
-    };
-    window.addEventListener('pointerdown', unlock, { capture: true });
-    window.addEventListener('keydown', unlock, { capture: true });
 
     const ro = new ResizeObserver(() => this.onResize());
     ro.observe(canvas);
@@ -238,10 +222,14 @@ export class Game {
     this.stage.setLighting(style.light, this.courtView.lampPositions);
     this.env.layout(spec, style);
     this.dust.setColor(style.dust);
-    const crowdCount = this.qualityLevel === 'high' ? 24 : this.qualityLevel === 'medium' ? 16 : 9;
-    this.crowd.layout(spec, Math.max(4, Math.round(crowdCount * style.crowd)));
+    this.crowd.layout(spec, this.crowdSize());
     this.court = spec;
     this.refreshPlaque();
+  }
+
+  private crowdSize(): number {
+    const n = this.qualityLevel === 'high' ? 24 : this.qualityLevel === 'medium' ? 16 : 9;
+    return Math.max(4, Math.round(n * this.style.crowd));
   }
 
   private sameCourt(a: CourtSpec, b: CourtSpec): boolean {
@@ -264,11 +252,34 @@ export class Game {
     return w;
   }
 
+  /** monta a cena do menu e compila os shaders em paralelo, sem travar o menu já aberto */
+  async prepare(): Promise<void> {
+    this.resetToMenu();
+    this.tick(0);
+    // o limite evita ficar preso se o navegador nunca avisar que terminou
+    await Promise.race([this.stage.renderer.compileAsync(this.stage.scene, this.stage.camera), new Promise((r) => setTimeout(r, 8000))]);
+  }
+
+  /** assume os menus e começa a desenhar */
   start(): void {
-    this.screens.close('loading');
-    this.goMenu();
-    this.offerTutorial();
+    this.screens.setCallbacks({
+      play: () => this.startMatch(this.settings.mode),
+      training: () => this.startMatch('training'),
+      tutorial: () => this.startTutorial(),
+      settingChanged: (k) => this.onSetting(k),
+      resume: () => this.resume(),
+      restart: () => this.startMatch(this.lastMode),
+      toMenu: () => this.goMenu(),
+      roundContinue: () => this.roundContinue(),
+      again: () => this.startMatch(this.lastMode),
+      click: () => this.sfx.click(),
+    });
+    // configurações mexidas no menu enquanto o jogo carregava
+    if (this.style.id !== venueById(this.settings.venue).id || !this.sameCourt(this.currentSpec(), this.court)) this.onSetting('venue');
+    if (this.resolveQuality() !== this.qualityLevel) this.onSetting('quality');
     this.lastTime = performance.now();
+    this.frame(this.lastTime);
+    this.stage.renderer.domElement.classList.add('ready');
     this.stage.renderer.setAnimationLoop((t) => this.frame(t));
     const coarse = window.matchMedia?.('(pointer: coarse)').matches;
     let dismissed = false;
@@ -297,6 +308,7 @@ export class Game {
   private rotateCheck: () => void = () => {};
 
   private onResize(): void {
+    this.redraw = true;
     this.stage.resize();
     this.dust.setViewportHeight(this.stage.height);
     this.trail.setViewportHeight(this.stage.height);
@@ -304,6 +316,12 @@ export class Game {
 
   // ======================================================================= telas
   goMenu(): void {
+    this.screens.closeAll();
+    this.screens.open('menu');
+    this.resetToMenu();
+  }
+
+  private resetToMenu(): void {
     this.tutorial?.stop();
     this.aiToken++;
     this.ai.cancelAll();
@@ -311,8 +329,6 @@ export class Game {
     this.timers = [];
     this.state = 'menu';
     this.match = null;
-    this.screens.closeAll();
-    this.screens.open('menu');
     this.hud.show(false);
     this.hud.clearToasts();
     this.guide.hide();
@@ -389,30 +405,10 @@ export class Game {
     this.tutorial.start();
   }
 
-  /** primeira visita: oferece o tutorial em cima do menu */
-  private offerTutorial(): void {
-    if (tutorialSeen() || document.getElementById('tutorial-offer')) return;
-    const el = document.createElement('div');
-    el.id = 'tutorial-offer';
-    el.className = 'tutorial-card offer';
-    el.innerHTML =
-      '<h3>Primeira vez na cancha?</h3><p>Um tutorial rápido mostra como mirar, jogar o <b>ponto</b>, o <b>tiro</b> e usar a <b>tabela</b>.</p>' +
-      '<div class="tut-actions"><button class="btn primary" data-a="go">Fazer o tutorial</button><button class="btn" data-a="no">Agora não</button></div>';
-    el.querySelector('[data-a="go"]')!.addEventListener('click', () => {
-      this.sfx.click();
-      this.startTutorial();
-    });
-    el.querySelector('[data-a="no"]')!.addEventListener('click', () => {
-      this.sfx.click();
-      markTutorialSeen();
-      el.remove();
-    });
-    document.body.appendChild(el);
-  }
-
   private pause(): void {
     if (this.state !== 'play') return;
     this.state = 'paused';
+    this.redraw = true;
     this.sfx.setRolling(0);
     this.screens.open('pause');
   }
@@ -459,6 +455,7 @@ export class Game {
   }
 
   private onSetting(k: keyof Settings): void {
+    this.redraw = true;
     saveSettings(this.settings);
     switch (k) {
       case 'volume':
@@ -471,6 +468,7 @@ export class Game {
         const q = this.resolveQuality();
         this.qualityLevel = q;
         this.stage.setQuality(q);
+        this.crowd.layout(this.court, this.crowdSize());
         break;
       }
       case 'thrower':
@@ -773,10 +771,13 @@ export class Game {
 
   private frame(t: number): void {
     const dt = Math.min(0.05, Math.max(0, (t - this.lastTime) / 1000));
+    const elapsed = (t - this.lastTime) / 1000;
     this.lastTime = t;
+    if (this.state === 'paused' && !this.redraw) return;
+    this.redraw = false;
     this.tick(dt);
     this.render();
-    this.watchFps(dt);
+    this.watchFps(elapsed);
   }
 
   /** avança o jogo dt segundos (também usado pelos testes automatizados) */
@@ -824,21 +825,25 @@ export class Game {
   private watchFps(dt: number): void {
     if (this.settings.quality !== 'auto' || this.state !== 'play' || this.qualityLevel === 'low') return;
     // quadros travados (aba oculta, painel em segundo plano, alerta do sistema) não contam
-    if (document.visibilityState !== 'visible' || dt > 0.1) {
+    if (document.visibilityState !== 'visible' || dt > 0.5) {
       this.fps.acc = 0;
       this.fps.frames = 0;
       return;
     }
     this.fps.acc += dt;
     this.fps.frames++;
-    if (this.fps.acc >= 3) {
+    if (this.fps.acc >= 1) {
       const fps = this.fps.frames / this.fps.acc;
       this.fps.acc = 0;
       this.fps.frames = 0;
-      if (++this.fps.checks >= 3 && fps < 34) {
+      // 3 s seguidos lentos: um engasgo isolado (ou a compilação do início) não conta
+      this.fps.slow = fps < 34 ? this.fps.slow + 1 : 0;
+      if (this.fps.slow >= 3) {
+        this.fps.slow = 0;
         this.qualityLevel = this.qualityLevel === 'high' ? 'medium' : 'low';
         this.stage.setQuality(this.qualityLevel);
         this.onResize();
+        this.crowd.limit(this.crowdSize());
         this.hud.toast('Qualidade gráfica ajustada para manter a fluidez', 'info');
       }
     }

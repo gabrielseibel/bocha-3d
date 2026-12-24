@@ -63,6 +63,8 @@ export class KitCrowd {
   private readonly kit: CharacterKit;
   private fans: Fan[] = [];
   private readonly props = new THREE.Group();
+  /** quantos são torcida; o resto são jogadores esperando */
+  private watching = 0;
   private time = 0;
 
   constructor(kit: CharacterKit) {
@@ -74,10 +76,18 @@ export class KitCrowd {
     for (const f of this.fans) {
       f.c.root.removeFromParent();
       f.c.dispose();
+      if (f.prop) disposeProp(f.prop);
     }
     this.fans = [];
-    this.props.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    disposeProp(this.props);
     this.props.clear();
+  }
+
+  /** mostra só parte da torcida, espalhada, sem remontar (qualidade reduzida no meio do jogo) */
+  limit(count: number): void {
+    const n = this.watching;
+    const show = Math.min(n, count);
+    this.fans.forEach((f, i) => (f.c.root.visible = i >= n || Math.floor(((i + 1) * show) / n) > Math.floor((i * show) / n)));
   }
 
   layout(spec: CourtSpec, count: number): void {
@@ -103,7 +113,7 @@ export class KitCrowd {
       back.push({ x: side * (W / 2 + 1.1), z: -rng.range(2, L - 2), side, row: 1 });
     }
     for (const s of [...front, ...back]) {
-      const c = this.kit.create(Math.floor(rng.next() * this.kit.variants.length), randomLook(rng));
+      const c = this.kit.create(Math.floor(rng.next() * this.kit.variants.length), randomLook(rng), true);
       const yaw = s.side > 0 ? -Math.PI / 2 : Math.PI / 2;
       c.root.rotation.y = yaw + rng.range(-0.15, 0.15);
       c.root.position.set(s.x, 0, s.z);
@@ -131,6 +141,7 @@ export class KitCrowd {
       // no peitoril: garrafas, copos, chimarrão
       if (s.row === 0 && rng.next() < 0.55) this.railProp(rng, s.x - s.side * 0.38, rail - 0.01, s.z + rng.range(-0.45, 0.45));
     }
+    this.watching = this.fans.length;
     this.waitingPlayers(spec, rng);
   }
 
@@ -187,6 +198,7 @@ export class KitCrowd {
   update(dt: number): void {
     this.time += dt;
     for (const f of this.fans) {
+      if (!f.c.root.visible) continue;
       if (f.cheerT > 0) f.cheerT -= dt;
       f.cheer = damp(f.cheer, f.cheerT > 0 ? 1 : 0, 7, dt);
       // de vez em quando vira a cabeça para olhar a jogada
@@ -220,7 +232,7 @@ export class KitCrowd {
       const team = i < 2 ? 'blue' : 'red';
       const look = { ...randomLook(rng, TEAM_SHIRT[team]), forearm: '' };
       look.forearm = look.skin;
-      const c = this.kit.create(Math.floor(rng.next() * this.kit.variants.length), look);
+      const c = this.kit.create(Math.floor(rng.next() * this.kit.variants.length), look, true);
       c.root.position.set(x, 0, -L - 0.8 - rng.range(0, 0.3));
       c.root.rotation.y = rng.range(-0.3, 0.3);
       this.group.add(c.root);
@@ -229,6 +241,16 @@ export class KitCrowd {
       this.fans.push(fan);
     });
   }
+}
+
+function disposeProp(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.geometry.dispose();
+    // vidro e rótulo são compartilhados por todas as garrafas
+    if (m.material !== glass && m.material !== label) (m.material as THREE.Material).dispose();
+  });
 }
 
 function shuffle<T>(a: T[], rng: Rng): void {

@@ -134,6 +134,10 @@ export class Crowd {
     }
   }
 
+  limit(count: number): void {
+    this.list.forEach((s, i) => (s.mesh.visible = i < count));
+  }
+
   /** torcida comemora: intensidade 0..1 */
   cheer(intensity: number): void {
     for (const s of this.list) if (Math.random() < 0.35 + intensity * 0.6) s.cheer = 0.8 + Math.random() * 0.9;

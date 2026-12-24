@@ -4,37 +4,114 @@ import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow-condensed/800.css';
 import './style.css';
-import { Game } from './game/game';
-import { loadSettings } from './game/settings';
-import { CharacterKit } from './render/characters';
+import { Sfx } from './audio/sfx';
+import type { Game } from './game/game';
+import { loadSettings, saveSettings } from './game/settings';
+import { byId } from './ui/dom';
+import { Screens } from './ui/screens';
+import { offerTutorial } from './ui/tutorial';
 
-async function boot(): Promise<void> {
-  const canvas = document.getElementById('gl') as HTMLCanvasElement;
-  const settings = loadSettings();
-  const text = document.querySelector('.loading-text');
-  if (text) text.textContent = 'Chamando a turma da bocha…';
-  let kit: CharacterKit | null = null;
-  try {
-    kit = await CharacterKit.load(`${import.meta.env.BASE_URL}models/people.glb`);
-  } catch (err) {
-    console.warn('personagens não carregaram; usando bonecos simples', err);
-  }
-  if (text) text.textContent = 'Preparando a cancha…';
-  await new Promise((r) => setTimeout(r, 20));
-  let game: Game;
-  try {
-    game = new Game(canvas, settings, kit);
-  } catch (err) {
-    console.error(err);
-    const t = document.querySelector('.loading-text');
-    if (t) t.textContent = 'Não foi possível iniciar o 3D neste navegador (WebGL indisponível).';
+// O menu abre só com este arquivo; o 3D chega em seguida, por trás. Quem toca
+// em JOGAR antes disso vê a tela de carregamento e entra assim que der.
+
+type Start = (game: Game) => void;
+
+const settings = loadSettings();
+const canvas = byId<HTMLCanvasElement>('gl');
+const loadingText = document.querySelector('.loading-text')!;
+const sfx = new Sfx();
+let game: Game | null = null;
+let failure: string | null = null;
+let pending: Start | null = null;
+
+// áudio só pode começar após um gesto do usuário
+const unlock = () => {
+  sfx.unlock();
+  sfx.setVolume(settings.volume);
+  sfx.setMuted(settings.muted);
+};
+window.addEventListener('pointerdown', unlock, { capture: true });
+window.addEventListener('keydown', unlock, { capture: true });
+
+function whenReady(start: Start): void {
+  if (game) {
+    start(game);
     return;
   }
-  game.start();
-  // a placa do placar 3D é desenhada em canvas: redesenha quando as fontes carregarem
-  void document.fonts?.ready.then(() => game.refreshPlaque());
-  (window as unknown as { __bocha: unknown }).__bocha = game.debugApi();
+  pending = start;
+  document.getElementById('tutorial-offer')?.remove();
+  loadingText.textContent = failure ?? 'Preparando a cancha…';
+  screens.open('loading');
 }
 
-// dá tempo da tela de carregamento aparecer antes de gerar as texturas
-setTimeout(() => void boot(), 30);
+const noop = () => {};
+const screens = new Screens(settings, {
+  play: () => whenReady((g) => g.startMatch(settings.mode)),
+  training: () => whenReady((g) => g.startMatch('training')),
+  tutorial: () => whenReady((g) => g.startTutorial()),
+  // o jogo aplica cancha e qualidade quando fica pronto
+  settingChanged: () => {
+    saveSettings(settings);
+    sfx.setVolume(settings.volume);
+    sfx.setMuted(settings.muted);
+  },
+  click: () => sfx.click(),
+  resume: noop,
+  restart: noop,
+  toMenu: noop,
+  roundContinue: noop,
+  again: noop,
+});
+
+function fail(text: string, retry: boolean): void {
+  failure = text;
+  loadingText.textContent = text;
+  byId('btn-retry').hidden = !retry;
+  document.getElementById('tutorial-offer')?.remove();
+  screens.open('loading');
+}
+
+async function load(): Promise<void> {
+  const charactersUrl = `${import.meta.env.BASE_URL}models/people.glb`;
+  // baixa os personagens junto com o código do jogo (mesmo modo do GLTFLoader, para reaproveitar)
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'fetch';
+  link.crossOrigin = 'anonymous';
+  link.href = charactersUrl;
+  document.head.appendChild(link);
+
+  let boot: typeof import('./boot');
+  try {
+    boot = await import('./boot');
+  } catch (err) {
+    console.error(err);
+    fail('Não foi possível baixar o jogo. Confira a conexão.', true);
+    return;
+  }
+  let g: Game;
+  try {
+    g = await boot.loadGame(canvas, settings, screens, sfx, charactersUrl);
+  } catch (err) {
+    console.error(err);
+    fail('Não foi possível iniciar o 3D neste navegador (WebGL indisponível).', false);
+    return;
+  }
+  game = g;
+  g.start();
+  pending?.(g);
+  pending = null;
+  // a placa do placar 3D é desenhada em canvas: redesenha quando as fontes carregarem
+  void document.fonts?.ready.then(() => g.refreshPlaque());
+  (window as unknown as { __bocha: unknown }).__bocha = g.debugApi();
+}
+
+byId('btn-retry').addEventListener('click', () => location.reload());
+byId('screen-loading').hidden = true;
+screens.open('menu');
+offerTutorial(
+  () => whenReady((g) => g.startTutorial()),
+  () => sfx.click(),
+);
+// deixa o menu ser pintado antes de começar o trabalho pesado
+requestAnimationFrame(() => setTimeout(() => void load(), 0));
