@@ -70,9 +70,10 @@ que a melhor adversária. Bola que bate no fundo sem tocar outra é anulada (opc
 
 ```bash
 npm install
-npm run dev        # http://localhost:5191
+npm run dev        # http://localhost:5191 (no celular, pela mesma rede: npm run dev -- --host)
 npm test           # física, regras, IA e partida (Vitest)
 npm run build      # build estático em dist/
+npm run check:dist # confere que só o jogo vai ser publicado (roda também no deploy)
 npm run calibrate  # tabela de calibração da física (tools/out/)
 # personagens (Blender 4+/5): exporta e depois otimiza para src/assets/people.glb
 blender -b -P tools/blender/make_people.py -- people.raw.glb
@@ -84,3 +85,8 @@ de dados: tudo roda no navegador. O deploy para o GitHub Pages é automático a 
 `main` (`.github/workflows/deploy.yml`).
 
 Detalhes de arquitetura, modelo físico e IA em [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Licença
+
+Todos os direitos reservados: veja [LICENSE](LICENSE). Three.js (MIT) e as fontes Barlow (OFL 1.1)
+mantêm as próprias licenças, publicadas com o jogo em `licencas.txt`.

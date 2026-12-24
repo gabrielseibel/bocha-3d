@@ -106,7 +106,8 @@ async function load(): Promise<void> {
   pending = null;
   // a placa do placar 3D é desenhada em canvas: redesenha quando as fontes carregarem
   void document.fonts?.ready.then(() => g.refreshPlaque());
-  (window as unknown as { __bocha: unknown }).__bocha = g.debugApi();
+  // acesso para testes no navegador: fora do site publicado (para testar um build: vite build --mode teste)
+  if (import.meta.env.MODE !== 'production') (window as unknown as { __bocha: unknown }).__bocha = g.debugApi();
   if (import.meta.env.PROD) void offlineMode().catch((err) => console.warn('jogo sem modo offline', err));
 }
 

@@ -7,3 +7,18 @@ coverage
 tools/out
 .claude
 *.raw.glb
+
+# segredos e backups: nunca no repositório
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.sql
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.bak

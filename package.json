@@ -1,12 +1,14 @@
 {
   "name": "bocha-3d",
   "private": true,
+  "license": "UNLICENSED",
   "version": "1.0.0",
   "type": "module",
   "description": "Bocha 3D — simulador de bocha para navegador: lançamentos em parábola, física de colisão própria, pontuação automática, IA e controles para PC e celular.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "check:dist": "node tools/check_dist.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "calibrate": "vitest run --config tools/vitest.calibrate.config.ts"
