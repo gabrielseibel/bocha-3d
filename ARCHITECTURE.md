@@ -109,7 +109,18 @@ Precisão medida (média até o bolim): fácil ~70 cm, médio ~25 cm, difícil ~
   compacta os vértices) e quem está fora da câmera não é desenhado. Pausado, a cena só é redesenhada quando algo muda.
 - Texturas e sons procedurais: nenhum asset para baixar além do JS e das fontes.
 
+## Service worker
+
+- `src/sw.js`, montado no build por `tools/serviceWorker.ts` (não roda no `npm run dev`). Guarda uma
+  cópia completa da versão para jogar sem internet e abrir rápido na volta.
+- A página vem sempre da rede; o cache só responde sem internet ou se a rede passar de 3 s. Os
+  arquivos com hash vêm do cache. Arquivo novo do jogo deve ser importado de `src/` (ganha hash),
+  não posto em `public/`.
+- **Para desligar**: `serviceWorker({ enabled: false })` em `vite.config.ts` e publicar. Isso troca o
+  `sw.js` por um que apaga os caches e se remove. Não apague o arquivo: quem já o instalou ficaria com ele.
+
 ## Testes
+- `tests/sw.test.ts`: página da rede, sem internet, rede lenta, troca de versão, caches de outros projetos.
 
 - `tests/physics.test.ts`: determinismo, força × distância, altura × parábola, rolagem após
   a queda, parada natural, 200 arremessos aleatórios sem atravessar tabelas, tiro, bolim

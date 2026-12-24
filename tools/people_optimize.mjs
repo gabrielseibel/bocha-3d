@@ -12,7 +12,7 @@ import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.mo
 
 const input = process.argv[2];
 if (!input) throw new Error('uso: node tools/people_optimize.mjs entrada.glb [saida.glb] [fração]');
-const output = process.argv[3] ?? 'public/models/people.glb';
+const output = process.argv[3] ?? 'src/assets/people.glb';
 const ratio = Number(process.argv[4] ?? 0.45);
 await MeshoptSimplifier.ready;
 
