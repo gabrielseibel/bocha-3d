@@ -76,6 +76,7 @@ npm run build      # build estático em dist/
 npm run calibrate  # tabela de calibração da física (tools/out/)
 # personagens (Blender 4+/5): gera public/models/people.glb
 blender -b -P tools/blender/make_people.py -- public/models/people.glb
+node tools/people_lod.mjs   # depois do Blender: versão leve usada na torcida
 ```
 
 Tecnologias: TypeScript, Three.js, Vite, Web Worker (IA), Web Audio. Sem servidor nem banco

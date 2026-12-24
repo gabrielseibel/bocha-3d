@@ -96,7 +96,9 @@ export class Game {
   private ranking: Rank[] = [];
   private labelsForced = false;
   private lastTime = 0;
-  private fps = { acc: 0, frames: 0, checks: 0 };
+  private fps = { acc: 0, frames: 0, slow: 0 };
+  /** pausado, a cena só é redesenhada quando algo muda */
+  private redraw = true;
   private qualityLevel: Quality;
   private menuWorld: World;
   private lastMode: Mode = 'cpu';
@@ -220,10 +222,14 @@ export class Game {
     this.stage.setLighting(style.light, this.courtView.lampPositions);
     this.env.layout(spec, style);
     this.dust.setColor(style.dust);
-    const crowdCount = this.qualityLevel === 'high' ? 24 : this.qualityLevel === 'medium' ? 16 : 9;
-    this.crowd.layout(spec, Math.max(4, Math.round(crowdCount * style.crowd)));
+    this.crowd.layout(spec, this.crowdSize());
     this.court = spec;
     this.refreshPlaque();
+  }
+
+  private crowdSize(): number {
+    const n = this.qualityLevel === 'high' ? 24 : this.qualityLevel === 'medium' ? 16 : 9;
+    return Math.max(4, Math.round(n * this.style.crowd));
   }
 
   private sameCourt(a: CourtSpec, b: CourtSpec): boolean {
@@ -302,6 +308,7 @@ export class Game {
   private rotateCheck: () => void = () => {};
 
   private onResize(): void {
+    this.redraw = true;
     this.stage.resize();
     this.dust.setViewportHeight(this.stage.height);
     this.trail.setViewportHeight(this.stage.height);
@@ -401,6 +408,7 @@ export class Game {
   private pause(): void {
     if (this.state !== 'play') return;
     this.state = 'paused';
+    this.redraw = true;
     this.sfx.setRolling(0);
     this.screens.open('pause');
   }
@@ -447,6 +455,7 @@ export class Game {
   }
 
   private onSetting(k: keyof Settings): void {
+    this.redraw = true;
     saveSettings(this.settings);
     switch (k) {
       case 'volume':
@@ -459,6 +468,7 @@ export class Game {
         const q = this.resolveQuality();
         this.qualityLevel = q;
         this.stage.setQuality(q);
+        this.crowd.layout(this.court, this.crowdSize());
         break;
       }
       case 'thrower':
@@ -761,10 +771,13 @@ export class Game {
 
   private frame(t: number): void {
     const dt = Math.min(0.05, Math.max(0, (t - this.lastTime) / 1000));
+    const elapsed = (t - this.lastTime) / 1000;
     this.lastTime = t;
+    if (this.state === 'paused' && !this.redraw) return;
+    this.redraw = false;
     this.tick(dt);
     this.render();
-    this.watchFps(dt);
+    this.watchFps(elapsed);
   }
 
   /** avança o jogo dt segundos (também usado pelos testes automatizados) */
@@ -812,21 +825,25 @@ export class Game {
   private watchFps(dt: number): void {
     if (this.settings.quality !== 'auto' || this.state !== 'play' || this.qualityLevel === 'low') return;
     // quadros travados (aba oculta, painel em segundo plano, alerta do sistema) não contam
-    if (document.visibilityState !== 'visible' || dt > 0.1) {
+    if (document.visibilityState !== 'visible' || dt > 0.5) {
       this.fps.acc = 0;
       this.fps.frames = 0;
       return;
     }
     this.fps.acc += dt;
     this.fps.frames++;
-    if (this.fps.acc >= 3) {
+    if (this.fps.acc >= 1) {
       const fps = this.fps.frames / this.fps.acc;
       this.fps.acc = 0;
       this.fps.frames = 0;
-      if (++this.fps.checks >= 3 && fps < 34) {
+      // 3 s seguidos lentos: um engasgo isolado (ou a compilação do início) não conta
+      this.fps.slow = fps < 34 ? this.fps.slow + 1 : 0;
+      if (this.fps.slow >= 3) {
+        this.fps.slow = 0;
         this.qualityLevel = this.qualityLevel === 'high' ? 'medium' : 'low';
         this.stage.setQuality(this.qualityLevel);
         this.onResize();
+        this.crowd.limit(this.crowdSize());
         this.hud.toast('Qualidade gráfica ajustada para manter a fluidez', 'info');
       }
     }

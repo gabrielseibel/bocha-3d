@@ -88,6 +88,9 @@ export type BoneName =
   | 'shin.R'
   | 'foot.R';
 
+/** cabe a pessoa em qualquer pose (braços erguidos, inclinada), sem recalcular a cada quadro */
+const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 1.5);
+
 const tmpQ = new THREE.Quaternion();
 const tmpE = new THREE.Euler();
 
@@ -116,7 +119,7 @@ export class Character {
     this.material = peopleMaterial(look);
     this.mesh.material = this.material;
     this.mesh.castShadow = true;
-    this.mesh.frustumCulled = false;
+    this.mesh.boundingSphere = BOUNDS.clone();
     this.root.updateMatrixWorld(true);
     const rootQ = this.root.getWorldQuaternion(new THREE.Quaternion()).invert();
     for (const [name, b] of this.bones) {
@@ -172,6 +175,7 @@ export class Character {
   }
 
   dispose(): void {
+    this.mesh.skeleton.dispose();
     this.material.dispose();
   }
 }
@@ -182,8 +186,12 @@ const STALL_MS = 10_000;
 export class CharacterKit {
   readonly variants: THREE.Object3D[];
 
-  private constructor(variants: THREE.Object3D[]) {
+  /** versão leve de cada malha (tools/people_lod.mjs), com os mesmos vértices */
+  private readonly light: Map<THREE.BufferGeometry, THREE.BufferGeometry>;
+
+  private constructor(variants: THREE.Object3D[], light: Map<THREE.BufferGeometry, THREE.BufferGeometry>) {
     this.variants = variants;
+    this.light = light;
   }
 
   static async load(url: string): Promise<CharacterKit> {
@@ -192,7 +200,18 @@ export class CharacterKit {
     for (const c of gltf.scene.children) if (c.name.startsWith('rig_')) variants.push(c);
     if (!variants.length) throw new Error('nenhum personagem no arquivo');
     variants.sort((a, b) => a.name.localeCompare(b.name));
-    return new CharacterKit(variants);
+    const light = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+    const meshes: THREE.SkinnedMesh[] = [];
+    for (const v of variants) v.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && meshes.push(o as THREE.SkinnedMesh));
+    for (const { geometry } of meshes) {
+      const lod: unknown = geometry.userData.lod;
+      if (typeof lod !== 'number') continue;
+      const g = new THREE.BufferGeometry();
+      for (const [name, attr] of Object.entries(geometry.attributes)) g.setAttribute(name, attr);
+      g.setIndex((await gltf.parser.getDependency('accessor', lod)) as THREE.BufferAttribute);
+      light.set(geometry, g);
+    }
+    return new CharacterKit(variants, light);
   }
 
   variantIndex(name: string): number {
@@ -200,7 +219,10 @@ export class CharacterKit {
     return i < 0 ? 0 : i;
   }
 
-  create(variant: number, look: Look): Character {
-    return new Character(this.variants[((variant % this.variants.length) + this.variants.length) % this.variants.length], look);
+  /** `light`: malha com menos triângulos, para quem fica longe da câmera */
+  create(variant: number, look: Look, light = false): Character {
+    const c = new Character(this.variants[((variant % this.variants.length) + this.variants.length) % this.variants.length], look);
+    if (light) c.mesh.geometry = this.light.get(c.mesh.geometry) ?? c.mesh.geometry;
+    return c;
   }
 }
