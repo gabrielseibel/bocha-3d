@@ -70,7 +70,7 @@ que a melhor adversária. Bola que bate no fundo sem tocar outra é anulada (opc
 
 ```bash
 npm install
-npm run dev        # http://localhost:5191
+npm run dev        # http://localhost:5191 (no celular, pela mesma rede: npm run dev -- --host)
 npm test           # física, regras, IA e partida (Vitest)
 npm run build      # build estático em dist/
 npm run check:dist # confere que só o jogo vai ser publicado (roda também no deploy)

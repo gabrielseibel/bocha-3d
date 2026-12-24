@@ -13,7 +13,7 @@ export default defineConfig({
     sourcemap: false, // o .map entregaria o código-fonte original
     chunkSizeWarningLimit: 900,
   },
-  server: { port: 5191, host: true },
+  server: { port: 5191 },
   preview: { port: 5192 },
   test: {
     environment: 'node',

@@ -10,6 +10,7 @@ const dir = process.argv[2] ?? 'dist';
 const ALLOWED = /^(index\.html|sw\.js|favicon\.svg|licencas\.txt|assets\/[\w.-]+\.(js|css|woff2?|glb))$/;
 const FORBIDDEN = {
   'source map': /sourceMappingURL/,
+  'acesso de debug': /__bocha/,
   'chave OpenAI/Anthropic': /\bsk-[\w-]{20,}/,
   'token do GitHub': /\bgh[pousr]_\w{30,}|\bgithub_pat_\w{30,}/,
   'chave da AWS': /\bAKIA[0-9A-Z]{16}\b/,
