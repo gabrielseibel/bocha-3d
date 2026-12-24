@@ -1,11 +1,12 @@
 import { defineConfig } from 'vitest/config';
 import { serviceWorker } from './tools/serviceWorker';
+import { thirdPartyLicenses } from './tools/thirdPartyLicenses';
 
 // base: './' mantém os caminhos relativos: o build funciona em
 // gabrielseibel.github.io/bocha-3d/ e em qualquer outro subcaminho.
 export default defineConfig({
   base: './',
-  plugins: [serviceWorker({ enabled: true })],
+  plugins: [serviceWorker({ enabled: true }), thirdPartyLicenses()],
   worker: { format: 'es' },
   build: {
     target: 'es2022',

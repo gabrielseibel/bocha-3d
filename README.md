@@ -84,3 +84,8 @@ de dados: tudo roda no navegador. O deploy para o GitHub Pages é automático a 
 `main` (`.github/workflows/deploy.yml`).
 
 Detalhes de arquitetura, modelo físico e IA em [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Licença
+
+Todos os direitos reservados: veja [LICENSE](LICENSE). Three.js (MIT) e as fontes Barlow (OFL 1.1)
+mantêm as próprias licenças, publicadas com o jogo em `licencas.txt`.
